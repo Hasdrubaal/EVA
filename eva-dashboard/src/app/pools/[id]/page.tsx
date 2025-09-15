@@ -6,7 +6,8 @@ import { getPoolById, formatCurrency, PoolData } from '@/lib/pools';
 import { PriceChart } from '@/components/PriceChart';
 import { LiquidityChart } from '@/components/LiquidityChart';
 import { KPICard } from '@/components/KPICard';
-import { ArrowLeft, ExternalLink, Copy, TrendingUp, TrendingDown, Activity, DollarSign } from 'lucide-react';
+import { ProgressChart } from '@/components/ProgressChart';
+import { ArrowLeft, ExternalLink, Copy, TrendingUp, TrendingDown, Activity, DollarSign, Users, BarChart3, Target, Zap, Coins, TrendingUp as TrendingUpIcon } from 'lucide-react';
 
 export default function PoolDetailsPage() {
   const params = useParams();
@@ -17,6 +18,21 @@ export default function PoolDetailsPage() {
   const [chartType, setChartType] = useState<'liquidity' | 'volume' | 'fees'>('liquidity');
   const [priceData, setPriceData] = useState<{timestamp: number, price: number, volume: number}[]>([]);
   const [liquidityData, setLiquidityData] = useState<{timestamp: number, liquidity: number, volume: number, fees: number}[]>([]);
+  const [progressData, setProgressData] = useState<{
+    liquidity: {timestamp: number, value: number}[];
+    volume: {timestamp: number, value: number}[];
+    price: {timestamp: number, value: number}[];
+    fees: {timestamp: number, value: number}[];
+    transactions: {timestamp: number, value: number}[];
+    marketCap: {timestamp: number, value: number}[];
+  }>({
+    liquidity: [],
+    volume: [],
+    price: [],
+    fees: [],
+    transactions: [],
+    marketCap: []
+  });
 
   useEffect(() => {
     const poolId = params.id as string;
@@ -40,15 +56,15 @@ export default function PoolDetailsPage() {
         }
 
         // Generate mock historical data for charts
-        const now = Date.now();
+        const chartNow = Date.now();
         const mockPriceData = Array.from({ length: 100 }, (_, i) => ({
-          timestamp: now - (100 - i) * (timeframe === '1h' ? 3600000 : timeframe === '4h' ? 14400000 : timeframe === '1d' ? 86400000 : 604800000),
+          timestamp: chartNow - (100 - i) * (timeframe === '1h' ? 3600000 : timeframe === '4h' ? 14400000 : timeframe === '1d' ? 86400000 : 604800000),
           price: 0.001234 + Math.random() * 0.0005,
           volume: Math.random() * 1000000,
         }));
         
         const mockLiquidityData = Array.from({ length: 30 }, (_, i) => ({
-          timestamp: now - (30 - i) * 86400000,
+          timestamp: chartNow - (30 - i) * 86400000,
           liquidity: initialPool.liquidity + Math.random() * 1000000 - 500000,
           volume: Math.random() * 500000,
           fees: Math.random() * 10000,
@@ -56,6 +72,36 @@ export default function PoolDetailsPage() {
 
         setPriceData(mockPriceData);
         setLiquidityData(mockLiquidityData);
+
+        // Generate progress chart data (last 24 hours, hourly data points)
+        const progressNow = Date.now();
+        const progressChartData = {
+          liquidity: Array.from({ length: 24 }, (_, i) => ({
+            timestamp: progressNow - (24 - i) * 3600000,
+            value: initialPool.liquidity + Math.random() * 200000 - 100000
+          })),
+          volume: Array.from({ length: 24 }, (_, i) => ({
+            timestamp: progressNow - (24 - i) * 3600000,
+            value: Math.random() * 100000 + 10000
+          })),
+          price: Array.from({ length: 24 }, (_, i) => ({
+            timestamp: progressNow - (24 - i) * 3600000,
+            value: 0.001234 + Math.random() * 0.0005
+          })),
+          fees: Array.from({ length: 24 }, (_, i) => ({
+            timestamp: progressNow - (24 - i) * 3600000,
+            value: Math.random() * 1000 + 100
+          })),
+          transactions: Array.from({ length: 24 }, (_, i) => ({
+            timestamp: progressNow - (24 - i) * 3600000,
+            value: Math.random() * 50 + 10
+          })),
+          marketCap: Array.from({ length: 24 }, (_, i) => ({
+            timestamp: progressNow - (24 - i) * 3600000,
+            value: Math.random() * 5000000 + 1000000
+          }))
+        };
+        setProgressData(progressChartData);
       } catch (error) {
         console.error('Error fetching pool data:', error);
       } finally {
@@ -162,7 +208,96 @@ export default function PoolDetailsPage() {
         </div>
       </div>
 
-      {/* KPI Cards Section */}
+      {/* Charts Section - Moved to Top */}
+      <section className="mb-16">
+        <div className="text-center mb-12">
+          <h2 className="text-3xl font-bold text-white mb-4">Analytics</h2>
+          <p className="text-lg text-gray-400">Historical data and trends</p>
+        </div>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-12">
+          <PriceChart
+            data={priceData}
+            pairName={pool.name}
+            timeframe={timeframe}
+            onTimeframeChange={setTimeframe}
+          />
+          <LiquidityChart
+            data={liquidityData}
+            pairName={pool.name}
+            type={chartType}
+            onTypeChange={setChartType}
+          />
+        </div>
+      </section>
+
+      {/* Progress Charts Section */}
+      <section className="mb-16">
+        <div className="text-center mb-12">
+          <h2 className="text-3xl font-bold text-white mb-4">Key Metrics Trends</h2>
+          <p className="text-lg text-gray-400">24-hour progress charts for critical indicators</p>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+          <ProgressChart
+            title="Liquidity"
+            value={formatCurrency(pool.liquidity)}
+            change={Math.random() * 10 - 5}
+            trend={Math.random() > 0.5 ? "up" : "down"}
+            data={progressData.liquidity}
+            color="#f97316"
+            formatValue={(val) => formatCurrency(val)}
+          />
+          <ProgressChart
+            title="Volume (24h)"
+            value={formatCurrency(pool.volume24h)}
+            change={Math.random() * 20 - 10}
+            trend={Math.random() > 0.5 ? "up" : "down"}
+            data={progressData.volume}
+            color="#10b981"
+            formatValue={(val) => formatCurrency(val)}
+          />
+          <ProgressChart
+            title="Price"
+            value={`$${(pool as any).priceUsd?.toFixed(6) || 'N/A'}`}
+            change={(pool as any).priceChange24h || 0}
+            trend={(pool as any).priceChange24h >= 0 ? "up" : "down"}
+            data={progressData.price}
+            color="#3b82f6"
+            formatValue={(val) => `$${val.toFixed(6)}`}
+          />
+          <ProgressChart
+            title="Fees (24h)"
+            value={formatCurrency(pool.fees24h)}
+            change={Math.random() * 15 - 7.5}
+            trend={Math.random() > 0.5 ? "up" : "down"}
+            data={progressData.fees}
+            color="#8b5cf6"
+            formatValue={(val) => formatCurrency(val)}
+          />
+          <ProgressChart
+            title="Transactions"
+            value={`${(pool as any).txns24h?.buys + (pool as any).txns24h?.sells || 0}`}
+            change={Math.random() * 30 - 15}
+            trend={Math.random() > 0.5 ? "up" : "down"}
+            data={progressData.transactions}
+            color="#f59e0b"
+            formatValue={(val) => Math.round(val).toString()}
+          />
+          <ProgressChart
+            title="Market Cap"
+            value={formatCurrency((pool as any).marketCap || 0)}
+            change={Math.random() * 25 - 12.5}
+            trend={Math.random() > 0.5 ? "up" : "down"}
+            data={progressData.marketCap}
+            color="#ef4444"
+            formatValue={(val) => formatCurrency(val)}
+          />
+        </div>
+      </section>
+
+      {/* Section Separator */}
+      <div className="w-full h-px bg-gradient-to-r from-transparent via-gray-600 to-transparent mb-16"></div>
+
+      {/* Basic KPI Cards Section */}
       <section className="mb-16">
         <div className="text-center mb-12">
           <h2 className="text-3xl font-bold text-white mb-4">Pool Metrics</h2>
@@ -200,27 +335,154 @@ export default function PoolDetailsPage() {
         </div>
       </section>
 
-      {/* Section Separator */}
-      <div className="w-full h-px bg-gradient-to-r from-transparent via-gray-600 to-transparent mb-16"></div>
-
-      {/* Charts Section */}
+      {/* Price Performance Section */}
       <section className="mb-16">
         <div className="text-center mb-12">
-          <h2 className="text-3xl font-bold text-white mb-4">Analytics</h2>
-          <p className="text-lg text-gray-400">Historical data and trends</p>
+          <h2 className="text-3xl font-bold text-white mb-4">Price Performance</h2>
+          <p className="text-lg text-gray-400">Price changes across different timeframes</p>
         </div>
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-12">
-          <PriceChart
-            data={priceData}
-            pairName={pool.name}
-            timeframe={timeframe}
-            onTimeframeChange={setTimeframe}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
+          <KPICard
+            title="Current Price"
+            value={`$${(pool as any).priceUsd?.toFixed(6) || 'N/A'}`}
+            change={0}
+            trend="neutral"
+            icon={Target}
           />
-          <LiquidityChart
-            data={liquidityData}
-            pairName={pool.name}
-            type={chartType}
-            onTypeChange={setChartType}
+          <KPICard
+            title="1h Change"
+            value={`${((pool as any).priceChange1h || 0).toFixed(2)}%`}
+            change={(pool as any).priceChange1h || 0}
+            trend={((pool as any).priceChange1h || 0) >= 0 ? "up" : "down"}
+            icon={TrendingUpIcon}
+          />
+          <KPICard
+            title="6h Change"
+            value={`${((pool as any).priceChange6h || 0).toFixed(2)}%`}
+            change={(pool as any).priceChange6h || 0}
+            trend={((pool as any).priceChange6h || 0) >= 0 ? "up" : "down"}
+            icon={TrendingUpIcon}
+          />
+          <KPICard
+            title="24h Change"
+            value={`${((pool as any).priceChange24h || 0).toFixed(2)}%`}
+            change={(pool as any).priceChange24h || 0}
+            trend={((pool as any).priceChange24h || 0) >= 0 ? "up" : "down"}
+            icon={TrendingUpIcon}
+          />
+        </div>
+      </section>
+
+      {/* Transaction Metrics Section */}
+      <section className="mb-16">
+        <div className="text-center mb-12">
+          <h2 className="text-3xl font-bold text-white mb-4">Transaction Metrics</h2>
+          <p className="text-lg text-gray-400">Buy/sell activity and trading patterns</p>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
+          <KPICard
+            title="24h Buys"
+            value={`${(pool as any).txns24h?.buys || 0}`}
+            change={0}
+            trend="neutral"
+            icon={TrendingUp}
+          />
+          <KPICard
+            title="24h Sells"
+            value={`${(pool as any).txns24h?.sells || 0}`}
+            change={0}
+            trend="neutral"
+            icon={TrendingDown}
+          />
+          <KPICard
+            title="Buy/Sell Ratio"
+            value={`${((pool as any).txns24h?.buys / ((pool as any).txns24h?.sells || 1)).toFixed(2)}`}
+            change={0}
+            trend="neutral"
+            icon={BarChart3}
+          />
+          <KPICard
+            title="Avg Trade Size"
+            value={formatCurrency((pool as any).avgTradeSize || 0)}
+            change={0}
+            trend="neutral"
+            icon={Users}
+          />
+        </div>
+      </section>
+
+      {/* Market Metrics Section */}
+      <section className="mb-16">
+        <div className="text-center mb-12">
+          <h2 className="text-3xl font-bold text-white mb-4">Market Metrics</h2>
+          <p className="text-lg text-gray-400">Market cap, valuation, and liquidity depth</p>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
+          <KPICard
+            title="Market Cap"
+            value={formatCurrency((pool as any).marketCap || 0)}
+            change={0}
+            trend="neutral"
+            icon={Target}
+          />
+          <KPICard
+            title="FDV"
+            value={formatCurrency((pool as any).fdv || 0)}
+            change={0}
+            trend="neutral"
+            icon={Coins}
+          />
+          <KPICard
+            title="Trading Velocity"
+            value={`${((pool as any).tradingVelocity || 0).toFixed(2)}x`}
+            change={0}
+            trend="neutral"
+            icon={Zap}
+          />
+          <KPICard
+            title="Price (ETH)"
+            value={`${((pool as any).priceNative || 0).toFixed(8)}`}
+            change={0}
+            trend="neutral"
+            icon={Coins}
+          />
+        </div>
+      </section>
+
+      {/* Liquidity Depth Section */}
+      <section className="mb-16">
+        <div className="text-center mb-12">
+          <h2 className="text-3xl font-bold text-white mb-4">Liquidity Depth</h2>
+          <p className="text-lg text-gray-400">Token amounts and liquidity distribution</p>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
+          <KPICard
+            title="Base Token Amount"
+            value={formatCurrency((pool as any).baseTokenAmount || 0)}
+            change={0}
+            trend="neutral"
+            icon={Coins}
+          />
+          <KPICard
+            title="Quote Token Amount"
+            value={formatCurrency((pool as any).quoteTokenAmount || 0)}
+            change={0}
+            trend="neutral"
+            icon={Coins}
+          />
+          <KPICard
+            title="1h Volume"
+            value={formatCurrency((pool as any).volume1h || 0)}
+            change={0}
+            trend="neutral"
+            icon={Activity}
+          />
+          <KPICard
+            title="6h Volume"
+            value={formatCurrency((pool as any).volume6h || 0)}
+            change={0}
+            trend="neutral"
+            icon={Activity}
           />
         </div>
       </section>
